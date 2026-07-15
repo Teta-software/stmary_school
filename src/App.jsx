@@ -8,6 +8,7 @@ import Facilities from "./pages/Facilities";
 import Gallery from "./pages/Gallery";
 import Achievements from "./pages/Achievements";
 import Contact from "./pages/Contact";
+import Alumni from "./pages/Alumni";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/facilities" element={<Facilities />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/achievements" element={<Achievements />} />
+        <Route path="/alumni" element={<Alumni />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="*" element={<NotFound />} />
       </Route>

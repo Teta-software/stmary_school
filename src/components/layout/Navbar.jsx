@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { Menu, X, ChevronDown, ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { Menu, X, ChevronDown } from "lucide-react";
 import {
   motion,
   AnimatePresence,
@@ -15,139 +15,117 @@ import emblemImage from "../../assets/emblem.png";
 
 const navLinks = [
   { label: "Home", to: "/" },
-  {
-    label: "About",
-    to: "/about",
-    dropdown: [
-      {
-        label: "Our History",
-        to: "/about#history",
-        desc: "Since 1999 in Paiyanur",
-      },
-      {
-        label: "Vision & Mission",
-        to: "/about#vision",
-        desc: "What drives us",
-      },
-      {
-        label: "Principal's Message",
-        to: "/about#principal",
-        desc: "A word from leadership",
-      },
-      { label: "Management", to: "/about#management", desc: "Meet the team" },
-    ],
-  },
+  { label: "About", to: "/about" },
   { label: "Academics", to: "/academics" },
   { label: "Admissions", to: "/admissions" },
+  { label: "Facilities", to: "/facilities" },
   {
-    label: "Facilities",
-    to: "/facilities",
+    label: "Gallery",
     dropdown: [
-      {
-        label: "Library",
-        to: "/facilities#library",
-        desc: "A quiet place to read",
-      },
-      {
-        label: "Labs",
-        to: "/facilities#labs",
-        desc: "Science & computer labs",
-      },
-      {
-        label: "Transport",
-        to: "/facilities#transport",
-        desc: "GPS-tracked buses",
-      },
-      {
-        label: "Smart Class",
-        to: "/facilities#smart-class",
-        desc: "Interactive boards",
-      },
+      { label: "Photos & Videos", to: "/gallery" },
+      { label: "Achievements", to: "/achievements" },
+      { label: "Alumni", to: "/alumni" },
     ],
   },
-  { label: "Gallery", to: "/gallery" },
-  { label: "Achievements", to: "/achievements" },
   { label: "Contact", to: "/contact" },
 ];
 
-function NavItem({ link, align = "center" }) {
+function NavItem({ link }) {
+  return (
+    <NavLink
+      to={link.to}
+      end={link.to === "/"}
+      className={({ isActive }) =>
+        `relative font-heading text-[12.5px] font-semibold uppercase tracking-wide whitespace-nowrap px-3 py-2 rounded-full transition-all duration-200 ${
+          isActive
+            ? "bg-maroon text-white shadow-[0_4px_14px_rgba(122,30,30,0.30)]"
+            : "text-gray-500 hover:text-maroon-dark hover:bg-maroon/[0.06]"
+        }`
+      }
+    >
+      {link.label}
+    </NavLink>
+  );
+}
+
+// Desktop dropdown nav item — the whole pill is the toggle (there's no
+// standalone "Gallery" route, it's just a grouping label). Opens on hover,
+// with a small close delay so moving the cursor down into the panel
+// doesn't dismiss it, and toggles on click for trackpad/touch users on
+// hybrid devices. Highlights itself when any child route is the current
+// route.
+function NavDropdown({ link }) {
   const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const closeTimer = useRef(null);
 
-  if (!link.dropdown) {
-    return (
-      <NavLink
-        to={link.to}
-        className={({ isActive }) =>
-          `relative font-heading text-[12.5px] font-semibold uppercase tracking-wide whitespace-nowrap px-3 py-2 rounded-full transition-all duration-200 ${
-            isActive
-              ? "bg-maroon text-white shadow-[0_4px_14px_rgba(122,30,30,0.30)]"
-              : "text-gray-500 hover:text-maroon-dark hover:bg-maroon/[0.06]"
-          }`
-        }
-      >
-        {link.label}
-      </NavLink>
-    );
-  }
+  const isChildActive = link.dropdown.some(
+    (child) =>
+      location.pathname === child.to ||
+      location.pathname.startsWith(`${child.to}/`)
+  );
 
-  const alignClass =
-    align === "left"
-      ? "left-0"
-      : align === "right"
-      ? "right-0"
-      : "left-1/2 -translate-x-1/2";
+  const handleEnter = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const handleLeave = () => {
+    closeTimer.current = setTimeout(() => setOpen(false), 150);
+  };
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   return (
     <div
       className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
     >
       <button
-        className={`relative flex items-center gap-1 font-heading text-[12.5px] font-semibold uppercase tracking-wide whitespace-nowrap px-3 py-2 rounded-full transition-all duration-200 ${
-          open
-            ? "bg-maroon/[0.06] text-maroon-dark"
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="true"
+        aria-expanded={open}
+        className={`flex items-center gap-1 font-heading text-[12.5px] font-semibold uppercase tracking-wide whitespace-nowrap px-3 py-2 rounded-full transition-all duration-200 ${
+          isChildActive
+            ? "bg-maroon text-white shadow-[0_4px_14px_rgba(122,30,30,0.30)]"
             : "text-gray-500 hover:text-maroon-dark hover:bg-maroon/[0.06]"
         }`}
-        aria-expanded={open}
       >
         {link.label}
         <ChevronDown
-          size={13}
-          className={`transition-transform duration-300 ${
-            open ? "rotate-180 text-gold-dark" : ""
+          size={14}
+          className={`transition-transform duration-200 ${
+            open ? "rotate-180" : ""
           }`}
         />
       </button>
+
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.98 }}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className={`absolute ${alignClass} top-full pt-3 w-72 z-50`}
+            className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-[60]"
           >
-            <div className="glass-card rounded-2xl p-2 overflow-hidden shadow-soft">
-              {link.dropdown.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  className="flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm text-gray-700 hover:bg-white/70 hover:text-maroon transition-colors group/item"
+            <div className="glass-card rounded-2xl p-1.5 shadow-[0_12px_32px_rgba(122,30,30,0.16)] min-w-[200px]">
+              {link.dropdown.map((child) => (
+                <NavLink
+                  key={child.label}
+                  to={child.to}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    `block font-heading text-[12.5px] font-semibold uppercase tracking-wide px-4 py-2.5 rounded-xl whitespace-nowrap transition-all duration-200 ${
+                      isActive
+                        ? "bg-maroon text-white"
+                        : "text-gray-600 hover:text-maroon-dark hover:bg-maroon/[0.06]"
+                    }`
+                  }
                 >
-                  <span>
-                    <span className="block font-heading font-semibold text-maroon-dark group-hover/item:text-maroon">
-                      {item.label}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      {item.desc}
-                    </span>
-                  </span>
-                  <ArrowRight
-                    size={15}
-                    className="shrink-0 opacity-0 -translate-x-1 group-hover/item:opacity-100 group-hover/item:translate-x-0 transition-all text-gold-dark"
-                  />
-                </Link>
+                  {child.label}
+                </NavLink>
               ))}
             </div>
           </motion.div>
@@ -159,8 +137,8 @@ function NavItem({ link, align = "center" }) {
 
 export default function Navbar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [mobileDropdown, setMobileDropdown] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const [mobileDropdownOpen, setMobileDropdownOpen] = useState(false);
 
   const { scrollY } = useScroll();
   useMotionValueEvent(scrollY, "change", (latest) => {
@@ -184,12 +162,18 @@ export default function Navbar() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  useEffect(() => {
+    // Reset the mobile accordion each time the drawer closes so it doesn't
+    // reopen already-expanded next time.
+    if (!drawerOpen) setMobileDropdownOpen(false);
+  }, [drawerOpen]);
+
   return (
     <motion.header
       initial={{ y: -20, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.5, ease: "easeOut" }}
-      className={`sticky top-0 z-40 w-full max-w-[100vw] overflow-x-hidden glass-nav transition-shadow duration-300 ${
+      className={`sticky top-0 z-50 w-full max-w-[100vw] glass-nav transition-shadow duration-300 ${
         scrolled ? "shadow-[0_8px_30px_rgba(122,30,30,0.10)]" : ""
       }`}
     >
@@ -244,16 +228,14 @@ export default function Navbar() {
         <div className="hidden xl:block w-px self-stretch my-2 bg-gradient-to-b from-transparent via-maroon/15 to-transparent shrink-0" />
 
         {/* Desktop nav */}
-        <nav className="hidden xl:flex items-center gap-0.5 shrink-0 glass-card rounded-full p-1.5 overflow-x-auto max-w-full">
-          {navLinks.map((link, i) => (
-            <NavItem
-              key={link.label}
-              link={link}
-              align={
-                i <= 1 ? "left" : i >= navLinks.length - 2 ? "right" : "center"
-              }
-            />
-          ))}
+        <nav className="hidden xl:flex items-center gap-0.5 shrink-0 glass-card rounded-full p-1.5 max-w-full">
+          {navLinks.map((link) =>
+            link.dropdown ? (
+              <NavDropdown key={link.label} link={link} />
+            ) : (
+              <NavItem key={link.label} link={link} />
+            )
+          )}
         </nav>
 
         {/* Right side actions — ml-auto pushes this group to the far right
@@ -331,57 +313,61 @@ export default function Navbar() {
                 </button>
               </div>
               <div className="p-5 flex flex-col gap-1">
-                {navLinks.map((link, i) => (
-                  <motion.div
-                    key={link.label}
-                    initial={{ opacity: 0, x: 16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.04 * i, duration: 0.3 }}
-                  >
-                    {link.dropdown ? (
-                      <div>
-                        <button
-                          className="w-full flex items-center justify-between py-3 font-heading text-gray-700"
-                          onClick={() =>
-                            setMobileDropdown(
-                              mobileDropdown === link.label ? null : link.label
-                            )
-                          }
-                          aria-expanded={mobileDropdown === link.label}
-                        >
-                          {link.label}
-                          <ChevronDown
-                            size={16}
-                            className={`transition-transform ${
-                              mobileDropdown === link.label
-                                ? "rotate-180 text-gold-dark"
-                                : ""
-                            }`}
-                          />
-                        </button>
-                        <AnimatePresence>
-                          {mobileDropdown === link.label && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden pl-4"
-                            >
-                              {link.dropdown.map((item) => (
+                {navLinks.map((link, i) =>
+                  link.dropdown ? (
+                    <motion.div
+                      key={link.label}
+                      initial={{ opacity: 0, x: 16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.04 * i, duration: 0.3 }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setMobileDropdownOpen((o) => !o)}
+                        aria-expanded={mobileDropdownOpen}
+                        className="w-full flex items-center justify-between py-3 font-heading text-gray-700 border-b border-gray-100 hover:text-maroon"
+                      >
+                        {link.label}
+                        <ChevronDown
+                          size={16}
+                          className={`transition-transform duration-200 ${
+                            mobileDropdownOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {mobileDropdownOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25, ease: "easeOut" }}
+                            className="overflow-hidden"
+                          >
+                            <div className="pl-4 flex flex-col">
+                              {link.dropdown.map((child) => (
                                 <Link
-                                  key={item.label}
-                                  to={item.to}
+                                  key={child.label}
+                                  to={child.to}
                                   onClick={() => setDrawerOpen(false)}
-                                  className="block py-2 text-sm text-gray-600 hover:text-maroon"
+                                  className="py-2.5 text-sm font-heading text-gray-500 border-b border-gray-50 hover:text-maroon"
                                 >
-                                  {item.label}
+                                  {child.label}
                                 </Link>
                               ))}
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    ) : (
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={link.label}
+                      initial={{ opacity: 0, x: 16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.04 * i, duration: 0.3 }}
+                    >
                       <Link
                         to={link.to}
                         onClick={() => setDrawerOpen(false)}
@@ -389,9 +375,9 @@ export default function Navbar() {
                       >
                         {link.label}
                       </Link>
-                    )}
-                  </motion.div>
-                ))}
+                    </motion.div>
+                  )
+                )}
 
                 <Button
                   as={Link}

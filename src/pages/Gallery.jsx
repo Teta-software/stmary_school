@@ -17,19 +17,29 @@ const levelStyles = {
   State: "bg-emerald-100 text-emerald-700",
 };
 
-// Bento pattern: cycles every 6 tiles to create a mixed big/small masonry feel.
-// col-span/row-span combos are chosen so the grid always tiles cleanly.
-const bentoPattern = [
-  "col-span-2 row-span-2", // big feature tile
-  "col-span-2 row-span-2", // second big tile (tall)
-  "col-span-1 row-span-1", // small
-  "col-span-1 row-span-1", // small
-  "col-span-2 row-span-1", // wide
-  "col-span-2 row-span-1", // wide
-];
+const ROWS = 4;
+const PHOTOS_PER_ROW = 3;
 
-function getBentoClass(index) {
-  return bentoPattern[index % bentoPattern.length];
+// Builds exactly ROWS rows, each with PHOTOS_PER_ROW photos + 1 video.
+// Cycles through whatever photos/videos are available in the current
+// filter (repeating them if there aren't enough) so the structure is
+// always a fixed 4-row grid, never fewer, never more.
+function buildRows(photoItems, videoItems) {
+  if (photoItems.length === 0 && videoItems.length === 0) return [];
+
+  const rows = [];
+  for (let r = 0; r < ROWS; r++) {
+    const photos = [];
+    for (let p = 0; p < PHOTOS_PER_ROW; p++) {
+      if (photoItems.length === 0) break;
+      const idx = (r * PHOTOS_PER_ROW + p) % photoItems.length;
+      photos.push(photoItems[idx]);
+    }
+    const video =
+      videoItems.length > 0 ? videoItems[r % videoItems.length] : null;
+    rows.push({ photos, video });
+  }
+  return rows;
 }
 
 export default function Gallery() {
@@ -37,10 +47,14 @@ export default function Gallery() {
   const [lightbox, setLightbox] = useState(null);
   const [activeLevel, setActiveLevel] = useState("All");
   const [selectedParticipant, setSelectedParticipant] = useState(null);
-  const [videoOpen, setVideoOpen] = useState(false);
+  const [playingVideo, setPlayingVideo] = useState(null);
 
   const filtered =
     active === "All" ? gallery : gallery.filter((g) => g.category === active);
+
+  const photoItems = filtered.filter((g) => g.type !== "video");
+  const videoItems = filtered.filter((g) => g.type === "video");
+  const rows = buildRows(photoItems, videoItems);
 
   const filteredParticipants =
     activeLevel === "All"
@@ -71,71 +85,86 @@ export default function Gallery() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-          {/* Bento image gallery — takes two thirds of the row on desktop */}
-          <div className="lg:col-span-2 grid grid-cols-4 auto-rows-[90px] sm:auto-rows-[110px] gap-3 md:gap-4">
-            {filtered.map((g, i) => (
-              <Reveal
-                key={g.id}
-                delay={(i % 8) * 0.04}
-                className={getBentoClass(i)}
-              >
-                <TiltCard
-                  as="button"
-                  onClick={() => setLightbox(g)}
-                  lift={false}
-                  spotlightColor="rgba(255,255,255,0.4)"
-                  className="block w-full h-full rounded-2xl cursor-pointer"
+        {/* Fixed 4-row layout. Each row = 3 portrait photos + 1 landscape
+            video, sized with real aspect ratios (not just span tricks) so
+            photos are always visibly taller-than-wide and the video is
+            always visibly wider-than-tall. Rows scroll horizontally on
+            narrow screens so the 3+1 shape never gets squished — it just
+            scrolls instead of distorting. */}
+        <div className="flex flex-col gap-3 md:gap-4">
+          {rows.map((row, r) => (
+            <div
+              key={r}
+              className="flex items-stretch gap-3 md:gap-4 overflow-x-auto h-40 sm:h-52 md:h-60 lg:h-72 pb-1"
+            >
+              {row.photos.map((g, p) => (
+                <Reveal
+                  key={`${g.id}-r${r}p${p}`}
+                  delay={(p % 4) * 0.04}
+                  className="h-full shrink-0"
                 >
-                  <img
-                    src={g.image}
-                    alt={g.alt}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover/tilt:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-maroon-dark/0 group-hover/tilt:bg-maroon-dark/30 transition-colors duration-300 flex items-center justify-center">
-                    <ZoomIn
-                      size={26}
-                      className="text-white opacity-0 scale-75 group-hover/tilt:opacity-100 group-hover/tilt:scale-100 transition-all duration-300"
+                  <TiltCard
+                    as="button"
+                    onClick={() => setLightbox(g)}
+                    lift={false}
+                    spotlightColor="rgba(255,255,255,0.4)"
+                    className="block h-full aspect-[3/4] rounded-2xl cursor-pointer"
+                  >
+                    <img
+                      src={g.image}
+                      alt={g.alt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover/tilt:scale-110"
                     />
-                  </div>
-                </TiltCard>
-              </Reveal>
-            ))}
-          </div>
+                    <div className="absolute inset-0 bg-maroon-dark/0 group-hover/tilt:bg-maroon-dark/30 transition-colors duration-300 flex items-center justify-center">
+                      <ZoomIn
+                        size={24}
+                        className="text-white opacity-0 scale-75 group-hover/tilt:opacity-100 group-hover/tilt:scale-100 transition-all duration-300"
+                      />
+                    </div>
+                  </TiltCard>
+                </Reveal>
+              ))}
 
-          {/* Video gallery — sits alongside the images, drops below on smaller screens */}
-          <Reveal delay={0.1}>
-            <div className="lg:sticky lg:top-28 glass-card rounded-2xl overflow-hidden shadow-soft">
-              <button
-                onClick={() => setVideoOpen(true)}
-                className="relative block w-full aspect-video group/video"
-                aria-label="Play sports day video"
-              >
-                <img
-                  src="https://images.unsplash.com/photo-1526676537331-7747bf8278fc?w=800&h=500&fit=crop"
-                  alt="St. Mary's sports day video thumbnail"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover/video:scale-105"
-                />
-                <div className="absolute inset-0 bg-maroon-dark/40 group-hover/video:bg-maroon-dark/50 transition-colors flex items-center justify-center">
-                  <span className="h-16 w-16 rounded-full bg-white/95 flex items-center justify-center shadow-soft group-hover/video:scale-110 transition-transform">
-                    <Play
-                      size={26}
-                      className="text-maroon ml-1"
-                      fill="currentColor"
+              {row.video && (
+                <Reveal
+                  key={`${row.video.id}-r${r}v`}
+                  delay={0.16}
+                  className="h-full shrink-0"
+                >
+                  <TiltCard
+                    as="button"
+                    onClick={() =>
+                      setPlayingVideo({
+                        src: row.video.video,
+                        alt: row.video.alt,
+                      })
+                    }
+                    lift={false}
+                    spotlightColor="rgba(255,255,255,0.4)"
+                    className="block h-full aspect-[16/10] rounded-2xl cursor-pointer"
+                  >
+                    <img
+                      src={row.video.image}
+                      alt={row.video.alt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover/tilt:scale-110"
                     />
-                  </span>
-                </div>
-              </button>
-              <div className="p-5">
-                <p className="font-heading font-semibold text-maroon-dark">
-                  Sports Day Highlights
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  Watch moments from St. Mary&apos;s annual sports day.
-                </p>
-              </div>
+                    <div className="absolute inset-0 bg-maroon-dark/30 group-hover/tilt:bg-maroon-dark/45 transition-colors duration-300 flex items-center justify-center">
+                      <span className="h-12 w-12 md:h-14 md:w-14 rounded-full bg-white/95 flex items-center justify-center shadow-soft group-hover/tilt:scale-110 transition-transform">
+                        <Play
+                          size={20}
+                          className="text-maroon ml-1"
+                          fill="currentColor"
+                        />
+                      </span>
+                    </div>
+                    <span className="absolute bottom-3 left-3 text-[11px] font-heading font-semibold uppercase tracking-wide text-white bg-black/40 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                      Video
+                    </span>
+                  </TiltCard>
+                </Reveal>
+              )}
             </div>
-          </Reveal>
+          ))}
         </div>
       </section>
 
@@ -288,17 +317,17 @@ export default function Gallery() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {videoOpen && (
+        {playingVideo && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-6"
-            onClick={() => setVideoOpen(false)}
+            onClick={() => setPlayingVideo(null)}
           >
             <button
               className="absolute top-5 right-5 text-white glass-card-dark rounded-full p-2"
-              onClick={() => setVideoOpen(false)}
+              onClick={() => setPlayingVideo(null)}
               aria-label="Close video"
             >
               <X size={24} />
@@ -310,7 +339,7 @@ export default function Gallery() {
               onClick={(e) => e.stopPropagation()}
             >
               <video
-                src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+                src={playingVideo.src}
                 controls
                 autoPlay
                 className="w-full aspect-video bg-black"
